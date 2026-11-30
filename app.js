@@ -38,12 +38,18 @@ const MOODS = {
   happy: { label: 'Vui mừng', emoji: '😄' },
   annoyed: { label: 'Khó chịu', emoji: '😾' },
   relaxed: { label: 'Thư giãn', emoji: '😌' },
-  curious: { label: 'Tò mò', emoji: '🧐' }
+  curious: { label: 'Tò mò', emoji: '🧐' },
+  lonely: { label: 'Cô đơn, nhớ chủ', emoji: '🥺' },
+  pain: { label: 'Đau, không khỏe', emoji: '🤕' },
+  attention: { label: 'Đòi được chú ý', emoji: '🙋' },
+  affection: { label: 'Âu yếm', emoji: '🥰' }
 };
 const SOUND_MOODS = {
-  dog: ['hungry', 'play', 'alert', 'scared', 'happy', 'annoyed'],
-  cat: ['hungry', 'play', 'relaxed', 'scared', 'annoyed', 'curious']
+  dog: ['hungry', 'play', 'alert', 'scared', 'happy', 'annoyed', 'lonely', 'pain', 'attention'],
+  cat: ['hungry', 'play', 'relaxed', 'scared', 'annoyed', 'curious', 'lonely', 'pain', 'attention', 'affection']
 };
+const POSITIVE = ['happy', 'relaxed', 'play', 'affection', 'curious'];
+const NEGATIVE = ['scared', 'annoyed', 'pain', 'lonely'];
 
 const PHRASES = {
   hungry: {
@@ -88,6 +94,30 @@ const PHRASES = {
     nhutnhat: ['Ở cạnh {O} bé thấy an toàn lắm…', 'Bé buồn ngủ rồi… đừng đi đâu nha…'],
     haman: ['No căng bụng, giờ ngủ một giấc thôi.', 'Ăn no rồi, đời thật đẹp.']
   },
+  lonely: {
+    chanh: ['{O} đi đâu lâu vậy? Ta… không nhớ đâu, chỉ hỏi thôi.', 'Nhà vắng quá. {O} về sớm đi, ta cho phép.'],
+    tangdong: ['{O} ơiii! Về chơi với bé điii!', 'Không có {O} chán lắm, chạy vòng vòng mãi rồi!'],
+    nhutnhat: ['{O} đâu rồi… bé ở một mình hơi sợ…', 'Bé nhớ {O} lắm… {O} về nhanh nha…'],
+    haman: ['{O} đi vắng, bát cũng vắng… buồn ghê.', 'Nhớ {O}, nhớ cả túi snack {O} cầm nữa.']
+  },
+  pain: {
+    chanh: ['Ta thấy không ổn. {O} xem giúp ta chỗ này đi.', 'Đừng chạm vào ta lúc này, ta đang đau.'],
+    tangdong: ['Ui da! Bé đau, không chạy nổi nữa…', 'Có chỗ đau lắm {O} ơi, xem cho bé với!'],
+    nhutnhat: ['Bé đau… {O} nhẹ tay thôi nha…', 'Bé không khỏe… cho bé nằm yên một chút…'],
+    haman: ['Đau tới mức không muốn ăn luôn đó {O}…', 'Bụng khó chịu quá, hôm nay bé không ham ăn.']
+  },
+  attention: {
+    chanh: ['{O} nhìn ta đây này. Đặt điện thoại xuống.', 'Ta ở đây cả buổi mà {O} không thèm để ý à?'],
+    tangdong: ['Nhìn bé nè! Nhìn bé nè! {O} ơi!', 'Chơi với bé đi mà, đừng làm việc nữa!'],
+    nhutnhat: ['{O} ơi… để ý bé một chút được không…', 'Bé ngồi đây đợi {O} nãy giờ nè…'],
+    haman: ['{O} ơi, bé ngoan mà, thưởng bé đi!', 'Để ý bé đi, nhất là cái bát của bé.']
+  },
+  affection: {
+    chanh: ['Thôi được, ta cho {O} vuốt thêm một chút.', 'Ta chỉ cọ vào {O} vì {O} ấm thôi đấy.'],
+    tangdong: ['Thương {O} nhất trên đời luôn!', 'Ôm bé đi, ôm thật chặt vào!'],
+    nhutnhat: ['Ở cạnh {O} bé thấy bình yên lắm…', 'Bé thương {O}… nằm đây với bé nha…'],
+    haman: ['Thương {O} gần bằng thương pate luôn!', 'Yêu {O} vì {O} là người cho bé ăn!']
+  },
   curious: {
     chanh: ['Cái gì kia? Đưa đây ta kiểm tra.', '{O} đang làm gì đó? Báo cáo đi.'],
     tangdong: ['Ơ cái gì vậy? Cho bé xem với!', 'Mới lạ quá! Ngửi thử được không?'],
@@ -111,7 +141,11 @@ const TIPS = {
   happy: 'Khen và thưởng để củng cố cảm xúc tích cực.',
   annoyed: 'Cho bé khoảng trống, dừng việc đang làm bé khó chịu.',
   relaxed: 'Bé đang thoải mái, hãy vuốt nhẹ vùng dưới cằm hoặc má.',
-  curious: 'Để bé khám phá trong môi trường an toàn.'
+  curious: 'Để bé khám phá trong môi trường an toàn.',
+  lonely: 'Để lại đồ chơi gặm/nhồi thức ăn khi đi vắng, bật nhạc nhẹ và dành thời gian chơi với bé khi về.',
+  pain: 'Kiểm tra nhẹ nhàng xem bé có vết thương, đi khập khiễng hay đau khi chạm không. Nếu bé kêu đau nhiều lần, hãy đưa bé đi khám thú y.',
+  attention: 'Dành vài phút chơi hoặc vuốt ve bé, nhưng đừng thưởng ngay khi bé kêu đòi để bé không quen kêu mãi.',
+  affection: 'Đáp lại bằng vuốt ve nhẹ nhàng – đây là lúc gắn kết tốt nhất.'
 };
 const DISCLAIMER = 'Kết quả mang tính tham khảo và giải trí, không thay thế bác sĩ thú y.';
 
@@ -501,6 +535,7 @@ function analyzeBuffer(buf) {
     pitchVar: pMean ? pStd / pMean : 0,
     pitched: activeCount ? pitches.length / activeCount : 0,
     loud: peak,
+    crest: activeCount ? peak / (avg(frames.filter((f, k) => active[k]).map(f => f.rms)) || peak) : 1,
     zcr: avg(zcrs)
   };
 }
@@ -514,6 +549,7 @@ function scoreSound(f, species) {
   const loud = clamp(f.loud / 0.35);
   const noisy = clamp((f.zcr - 0.12) / 0.2) * (1 - f.pitched);
   const varP = clamp(f.pitchVar / 0.3);
+  const sharp = clamp((f.crest - 1.6) / 2);
   if (species === 'dog') {
     return {
       hungry: 0.4 + many * 0.8 + (1 - long) * 0.3 + midP * 0.5,
@@ -521,7 +557,10 @@ function scoreSound(f, species) {
       alert: loP * 0.8 + loud + many * 0.6 + (1 - long) * 0.3,
       scared: hiP + long + (1 - loud) * 0.6,
       happy: hiP * 0.6 + varP * 0.8 + loud * 0.4 + many * 0.3,
-      annoyed: loP * 1.2 + long + noisy * 0.5
+      annoyed: loP * 1.2 + long + noisy * 0.5,
+      lonely: long * 1.2 + midP * 0.4 + hiP * 0.4 + (1 - many) * 0.4,
+      pain: hiP * 0.8 + sharp * 1.2 + loud * 0.4 - many * 0.3,
+      attention: many * 0.9 + midP * 0.5 + (1 - long) * 0.3 + 0.2
     };
   }
   const purr = clamp(1 - f.zcr / 0.05) * clamp(f.longest / 1.2) * (f.pitch && f.pitch > 200 ? 0.2 : 1);
@@ -531,7 +570,11 @@ function scoreSound(f, species) {
     relaxed: purr * 2.2 + (1 - loud) * 0.4,
     scared: hiP * 0.8 + loud * 0.8 + noisy * 0.6,
     annoyed: noisy * 1.4 + loP * 0.5 + long * 0.4,
-    curious: (1 - long) * 0.6 + (1 - many) * 0.5 + hiP * 0.4
+    curious: (1 - long) * 0.6 + (1 - many) * 0.5 + hiP * 0.4,
+    lonely: long * 1.2 + loP * 0.4 + loud * 0.4,
+    pain: hiP * 0.6 + loud * 0.8 + noisy * 0.4 + sharp * 0.8,
+    attention: many * 0.9 + midP * 0.5 + (1 - long) * 0.3,
+    affection: purr * 1.2 + (1 - loud) * 0.4 + hiP * (1 - long) * 0.5
   };
 }
 
@@ -547,6 +590,25 @@ function barsHTML(list) {
     <div class="bar"><span>${MOODS[k].emoji} ${MOODS[k].label}</span>
       <div class="track"><div class="fill" style="width:${Math.max(3, v).toFixed(0)}%"></div></div>
       <b>${Math.round(v)}%</b></div>`).join('')}</div>`;
+}
+
+function intensityOf(f) {
+  const v = clamp(f.loud / 0.35) * 0.6 + clamp((f.bursts - 1) / 5) * 0.4;
+  return v < 0.35 ? ['Nhẹ', 1] : v < 0.7 ? ['Vừa', 2] : ['Mạnh', 3];
+}
+function reasonsOf(f, species) {
+  const r = [];
+  if (f.pitch > 600) r.push(`Giọng cao (~${Math.round(f.pitch)} Hz): hay gặp khi bé phấn khích, đòi hỏi, sợ hoặc đau.`);
+  else if (f.pitch && f.pitch < 300) r.push(`Giọng trầm (~${Math.round(f.pitch)} Hz): hay gặp khi bé cảnh giác, gừ hoặc khó chịu.`);
+  else if (f.pitch) r.push(`Giọng trung bình (~${Math.round(f.pitch)} Hz): kiểu gọi, đòi hỏi bình thường.`);
+  else r.push(species === 'cat' ? 'Tiếng trầm, rung đều, gần như không có cao độ: giống tiếng rừ rừ.' : 'Tiếng ồn, không rõ cao độ: có thể là tiếng gừ hoặc thở mạnh.');
+  if (f.bursts >= 4) r.push(`Kêu ${f.bursts} tiếng liên tiếp: bé đang đòi hỏi, phấn khích hoặc báo động.`);
+  else if (f.bursts === 1) r.push('Chỉ một tiếng: bé đang gọi, hỏi hoặc phản ứng nhanh.');
+  else r.push(`Kêu ${f.bursts} tiếng: mức độ đòi hỏi vừa phải.`);
+  if (f.longest >= 1) r.push(`Tiếng dài nhất ${f.longest.toFixed(1).replace('.', ',')} giây: kiểu rên, hú hoặc meo kéo dài khi bé muốn gì đó hoặc buồn.`);
+  if (f.crest > 3) r.push('Tiếng bật ra đột ngột: có thể do giật mình hoặc đau.');
+  r.push(f.loud > 0.3 ? 'Tiếng to: cảm xúc mạnh.' : f.loud < 0.05 ? 'Tiếng nhỏ: cảm xúc nhẹ, hoặc bé ở xa điện thoại.' : 'Âm lượng vừa.');
+  return r;
 }
 
 function getBias(p) { return store.get('bias', {})[p.id] || {}; }
@@ -585,12 +647,14 @@ function showSoundResult(f) {
   const list = toPercents(scores);
   const [mood, pct] = list[0];
   const phrase = phraseFor(mood, p);
-  const care = ['scared', 'annoyed'].includes(mood) ? '<p class="warn small">Nếu bé rên rỉ hoặc căng thẳng kéo dài, hãy đưa bé đi khám thú y.</p>' : '';
+  const care = ['scared', 'annoyed', 'pain'].includes(mood) ? '<p class="warn small">Nếu bé rên rỉ hoặc căng thẳng kéo dài, hãy đưa bé đi khám thú y.</p>' : '';
   box.innerHTML = `
     <h3>${MOODS[mood].emoji} ${esc(p.name)} có vẻ: ${MOODS[mood].label} ${Math.round(pct)}%</h3>
     <div class="bubble">“${esc(phrase)}”</div>
     ${barsHTML(list)}
     <p class="feats">Cao độ ~${f.pitch ? Math.round(f.pitch) + ' Hz' : 'thấp/không rõ'} · ${f.bursts} tiếng · dài nhất ${f.longest.toFixed(1).replace('.', ',')} giây</p>
+    <p class="level">Mức độ cảm xúc: <b>${intensityOf(f)[0]}</b> <span class="dots">${'●'.repeat(intensityOf(f)[1])}${'○'.repeat(3 - intensityOf(f)[1])}</span></p>
+    <details class="why"><summary>🔎 Vì sao app đoán vậy?</summary>${'<ul class="tips">' + reasonsOf(f, p.species).map(x => `<li>${x}</li>`).join('') + '</ul>'}</details>
     <p class="tip">💡 ${TIPS[mood]}</p>
     ${care}
     <div class="feedback" id="soundFb"><span>Đoán đúng không?</span>
@@ -838,12 +902,15 @@ const SIGNS_COMMON = [
     ['Mở to, đồng tử giãn', { scared: 1.5, alert: 1, play: 0.5 }],
     ['Nhìn chằm chằm', { alert: 1.5, annoyed: 0.5 }],
     ['Lảng đi, né tránh', { scared: 1, annoyed: 0.5 }],
+    ['Nheo, híp mắt, mắt lờ đờ kéo dài', { pain: 2, relaxed: 0.3 }],
+    ['Nhìn theo chủ không rời', { attention: 1.5, affection: 1, lonely: 0.5 }],
     ['Sáng, long lanh', { happy: 1, curious: 1 }]
   ] },
   { key: 'ears', label: '👂 Tai', opts: [
     ['Vểnh về phía trước', { curious: 1.5, alert: 1 }],
     ['Thả lỏng tự nhiên', { relaxed: 1.5, happy: 0.5 }],
     ['Ép sát ra sau', { scared: 1.5, annoyed: 1.5 }],
+    ['Cụp, xoay sang hai bên', { pain: 1.5, scared: 0.5, lonely: 0.5 }],
     ['Xoay qua lại', { alert: 1, curious: 0.5 }]
   ] },
   { key: 'mouth', label: '👄 Miệng', opts: [
@@ -876,7 +943,11 @@ const SIGNS_BODY = [
     ['Chổng mông mời chơi', { play: 2.5 }],
     ['Lưng cong, co người', { scared: 1.5, annoyed: 1 }],
     ['Căng cứng, đứng im', { alert: 2 }],
-    ['Ngồi chờ trước bát', { hungry: 2.5 }]
+    ['Ngồi chờ trước bát', { hungry: 2.5 }],
+    ['Gù lưng, co cụm, ít cử động', { pain: 2.5, scared: 0.5 }],
+    ['Dụi đầu, cọ người vào chủ', { affection: 2.5, attention: 0.5 }],
+    ['Nằm chờ ở cửa, nhìn ra ngoài', { lonely: 2.5 }],
+    ['Cào cửa, đi theo, đẩy tay chủ', { attention: 2.5, play: 0.5 }]
   ] },
   { key: 'fur', label: '🧶 Lông', opts: [
     ['Mượt, nằm êm', { relaxed: 1 }],
@@ -1065,6 +1136,38 @@ function updateDiary(id, patch) {
   if (e) { Object.assign(e, patch); store.set('diary', list); }
 }
 
+const DAYPARTS = [['🌅 Sáng', 5, 11], ['☀️ Trưa chiều', 11, 17], ['🌆 Tối', 17, 22], ['🌙 Đêm', 22, 29]];
+function moodInsights(p, mine) {
+  const now = Date.now();
+  const inRange = (a, b) => mine.filter(e => e.mood && now - e.t >= a * 864e5 && now - e.t < b * 864e5);
+  const week = inRange(0, 7), prev = inRange(7, 14);
+  if (week.length < 3) return `<p class="empty">Cần ít nhất 3 lần dịch hoặc quét ảnh trong tuần để phân tích sâu tâm trạng của ${esc(p.name)}.</p>`;
+  const happyIdx = list => list.length ? Math.round(list.filter(e => POSITIVE.includes(e.mood)).length / list.length * 100) : null;
+  const hi = happyIdx(week), hp = happyIdx(prev);
+  const count = list => list.reduce((m, e) => (m[e.mood] = (m[e.mood] || 0) + 1, m), {});
+  const top = Object.entries(count(week)).sort((a, b) => b[1] - a[1])[0][0];
+  const parts = DAYPARTS.map(([label, from, to]) => {
+    const list = week.filter(e => { let h = new Date(e.t).getHours(); if (h < 5) h += 24; return h >= from && h < to; });
+    if (!list.length) return `<div class="part"><b>${label}</b><span class="muted small">chưa có</span></div>`;
+    const m = Object.entries(count(list)).sort((a, b) => b[1] - a[1])[0][0];
+    return `<div class="part"><b>${label}</b><span>${MOODS[m].emoji} ${MOODS[m].label}</span><span class="muted small">${list.length} lần</span></div>`;
+  }).join('');
+  const notes = [];
+  const c = count(week);
+  if ((c.lonely || 0) >= 2) notes.push(`${p.name} hay cô đơn, nhớ chủ (${c.lonely} lần). Thử để lại đồ chơi nhồi thức ăn và bật nhạc nhẹ khi đi vắng.`);
+  if ((c.pain || 0) >= 1) notes.push(`Có ${c.pain} lần app ghi nhận dấu hiệu đau. Hãy kiểm tra ở tab Sức khỏe và đưa bé đi khám nếu lặp lại.`);
+  if ((c.attention || 0) >= 3) notes.push(`${p.name} đòi được chú ý nhiều (${c.attention} lần). Lên lịch chơi cố định mỗi ngày để bé bớt kêu đòi.`);
+  if ((c.scared || 0) >= 2) notes.push(`${p.name} sợ hãi ${c.scared} lần. Để ý tiếng ồn hoặc người lạ quanh giờ đó.`);
+  if (hp !== null && prev.length >= 3) notes.push(hi >= hp ? `Chỉ số vui vẻ tăng ${hi - hp} điểm so với tuần trước. Tuyệt vời! 🎉` : `Chỉ số vui vẻ giảm ${hp - hi} điểm so với tuần trước. Bé cần thêm thời gian chơi và quan tâm.`);
+  if (!notes.length) notes.push(`${p.name} đang khá ổn định. Cứ giữ thói quen chơi và chăm sóc hiện tại nhé.`);
+  return `
+    <div class="gauge"><div class="gauge-fill" style="width:${hi}%"></div></div>
+    <p class="gauge-label">Chỉ số vui vẻ tuần này: <b>${hi}/100</b>${hp !== null && prev.length >= 3 ? ` <span class="muted small">(tuần trước ${hp})</span>` : ''}</p>
+    <p>Tâm trạng chủ đạo: <b>${MOODS[top].emoji} ${MOODS[top].label}</b></p>
+    <div class="parts">${parts}</div>
+    <h4>Nhận xét</h4><ul class="tips">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+}
+
 function renderDiary() {
   const p = pet();
   const mine = diary().filter(e => e.petId === p.id);
@@ -1079,7 +1182,8 @@ function renderDiary() {
         <b>${v}</b></div>`).join('')
     : `<p class="empty">Chưa có dữ liệu tuần này. Hãy thử dịch tiếng kêu hoặc quét ảnh ${esc(p.name)}!</p>`;
 
-  const stress = (counts.scared || 0) + (counts.annoyed || 0);
+  $('#moodInsights').innerHTML = moodInsights(p, mine);
+  const stress = (counts.scared || 0) + (counts.annoyed || 0) + (counts.pain || 0);
   $('#diaryAlert').innerHTML = week.length >= 5 && stress / week.length >= 0.4
     ? `<div class="card warn">⚠️ Tuần này ${esc(p.name)} có nhiều dấu hiệu sợ hãi/khó chịu hơn bình thường (${stress}/${week.length} lần). Hãy để ý môi trường quanh bé và đưa bé đi khám nếu kéo dài.</div>`
     : '';

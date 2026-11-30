@@ -325,14 +325,16 @@ const MOOD_KEYS = Object.keys(MOODS);
 
 const MOOD_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['has_pet', 'species', 'moods', 'signs', 'phrase', 'tip'],
+  required: ['has_pet', 'species', 'moods', 'signs', 'phrase', 'tip', 'pain_score', 'pain_note'],
   properties: {
     has_pet: { type: 'boolean' },
     species: { type: 'string', enum: ['dog', 'cat', 'other'] },
     moods: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['mood', 'percent'], properties: { mood: { type: 'string', enum: MOOD_KEYS }, percent: { type: 'integer' } } } },
     signs: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['area', 'observation'], properties: { area: str, observation: str } } },
     phrase: str,
-    tip: str
+    tip: str,
+    pain_score: { type: 'integer' },
+    pain_note: str
   }
 };
 
@@ -352,7 +354,8 @@ Look at eyes, ears, mouth, tail, posture and fur, and only report what is actual
 Write every string in natural Vietnamese. "moods" lists the 1-3 most likely moods from the allowed keys with percents that sum to 100.
 "signs" lists each visible body-language clue (area such as Mắt, Tai, Miệng, Đuôi, Dáng người, Lông, and what you see).
 "phrase" is one short, cute line the pet might "say", in first person, matching the pet's personality; the pet calls its owner "${ownerWord(p)}".
-"tip" is one practical suggestion for the owner. If no dog or cat is visible, set has_pet to false.`,
+"tip" is one practical suggestion for the owner. "pain_score" is 0-10: for cats, score the Feline Grimace Scale (ears, orbital tightening, muzzle tension, whiskers, head position, each 0-2); for dogs, estimate from visible pain signs (squinting, hunched posture, tucked tail, tense face). Use 0 when the face is not clearly visible. "pain_note" explains the score in one Vietnamese sentence.
+If no dog or cat is visible, set has_pet to false.`,
       content: [
         { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imageToBase64(photoImg) } },
         { type: 'text', text: `Thú cưng: ${p.name}, ${p.species === 'cat' ? 'mèo' : 'chó'}, tính cách ${PERSONALITIES[p.personality]}. Bé đang có tâm trạng thế nào?` }
@@ -371,6 +374,7 @@ Write every string in natural Vietnamese. "moods" lists the 1-3 most likely mood
       <h4>AI nhìn thấy</h4>
       <ul class="tips">${r.signs.map(s => `<li><b>${esc(s.area)}:</b> ${esc(s.observation)}</li>`).join('')}</ul>
       <p class="tip">💡 ${esc(r.tip)}</p>
+      <p class="${r.pain_score >= 4 ? 'warn' : 'tip'} small">🤕 <b>Chỉ số đau: ${r.pain_score}/10.</b> ${esc(r.pain_note)}${r.pain_score >= 4 ? ' Nên đưa bé đi khám thú y.' : ''}</p>
       <div class="row"><button type="button" class="secondary" id="sharePhotoAi">📤 Chia sẻ / Lưu ảnh</button></div>
       <p class="disclaimer">${DISCLAIMER}</p>`;
     $('#sharePhotoAi').addEventListener('click', sharePhoto);
@@ -516,7 +520,53 @@ const _showTab = showTab;
 showTab = name => {
   _showTab(name);
   if (name === 'health') renderSymptoms();
+  if (name === 'photo') { painPick = {}; renderPain(); $('#painResult').innerHTML = ''; }
 };
 
 renderSymptoms();
 renderAiStatus();
+
+/* ================= Kiểm tra đau ================= */
+// Mèo: thang Feline Grimace Scale (Đại học Montréal) – 5 vùng, mỗi vùng 0–2 điểm, từ 4/10 trở lên gợi ý bé đang đau.
+const FGS = [
+  ['Tai', ['Dựng, hướng về trước', 'Hơi xoay ra ngoài', 'Xoay hẳn ra ngoài, dẹt xuống']],
+  ['Mắt', ['Mở bình thường', 'Hơi khép lại', 'Nheo, híp hẳn']],
+  ['Mõm', ['Tròn, thả lỏng', 'Hơi căng', 'Căng, dẹt thành hình bầu dục']],
+  ['Ria', ['Thả lỏng, cong tự nhiên', 'Hơi thẳng ra', 'Thẳng, chĩa về phía trước']],
+  ['Vị trí đầu', ['Cao hơn vai', 'Ngang vai', 'Thấp hơn vai, cúi gằm']]
+];
+const DOG_PAIN = ['Thở hổn hển khi đang nghỉ', 'Liếm hoặc cắn mãi một chỗ', 'Không muốn đứng dậy, đi lại, lên cầu thang', 'Gù lưng, co bụng', 'Run rẩy', 'Kêu hoặc gầm gừ khi bị chạm vào', 'Nheo mắt, mặt căng', 'Bỏ ăn, trốn vào góc'];
+let painPick = {};
+
+function renderPain() {
+  const cat = pet().species === 'cat';
+  $('#painIntro').textContent = cat
+    ? 'Nhìn kỹ mặt bé (hoặc ảnh chụp thẳng mặt) và chọn mức đúng nhất ở mỗi vùng. Dựa trên thang Feline Grimace Scale của Đại học Montréal.'
+    : 'Chọn những dấu hiệu bạn thấy ở bé trong 24 giờ qua.';
+  $('#painCheck').innerHTML = cat
+    ? FGS.map(([area, opts], i) => `<div class="pain-row"><b>${area}</b><div class="chips">${opts.map((o, v) => `<button type="button" class="chip${painPick[i] === v ? ' on' : ''}" data-i="${i}" data-v="${v}">${v} · ${esc(o)}</button>`).join('')}</div></div>`).join('')
+    : `<div class="chips">${DOG_PAIN.map((o, i) => `<button type="button" class="chip${painPick[i] ? ' on' : ''}" data-i="${i}" data-v="1">${esc(o)}</button>`).join('')}</div>`;
+  $$('#painCheck .chip').forEach(b => b.addEventListener('click', () => {
+    const i = b.dataset.i, v = Number(b.dataset.v);
+    if (cat) painPick[i] = painPick[i] === v ? undefined : v;
+    else painPick[i] = painPick[i] ? undefined : 1;
+    renderPain();
+  }));
+}
+$('#painBtn').addEventListener('click', () => {
+  const p = pet();
+  const cat = p.species === 'cat';
+  const picked = Object.values(painPick).filter(v => v !== undefined);
+  if (cat && picked.length < FGS.length) { toast('Chọn đủ cả 5 vùng trên mặt bé nhé'); return; }
+  const score = picked.reduce((a, v) => a + v, 0);
+  const max = cat ? 10 : DOG_PAIN.length;
+  const hurt = cat ? score >= 4 : score >= 2;
+  $('#painResult').innerHTML = `
+    <div class="urg ${hurt ? 'urg-soon' : 'urg-monitor'}"><b>${hurt ? '🤕 Có thể bé đang đau' : '🙂 Chưa thấy dấu hiệu đau rõ'}</b>
+      <div class="small">Điểm: ${score}/${max}${cat ? ' (từ 4 điểm trở lên gợi ý bé đang đau)' : ' dấu hiệu'}</div></div>
+    <p class="small">${hurt ? 'Nên đưa bé đi khám thú y để tìm nguyên nhân và được giảm đau đúng cách. Tuyệt đối không tự cho bé uống thuốc giảm đau của người.' : 'Tiếp tục theo dõi. Nếu bé thay đổi thói quen ăn, ngủ, đi lại, hãy kiểm tra lại.'}</p>`;
+  addDiary({ kind: 'health', mood: hurt ? 'pain' : null, pct: null, text: `🤕 Kiểm tra đau: ${score}/${max}${hurt ? ' – có thể đang đau' : ''}` });
+  if (hurt) saveHealth({ t: Date.now(), urgency: 'soon', symptoms: [`Điểm đau ${score}/${max}`], days: 0, note: '', conditions: [], source: 'pain' });
+});
+
+renderPain();

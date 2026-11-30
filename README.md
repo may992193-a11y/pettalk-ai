@@ -10,6 +10,8 @@ App web chạy thử (MVP) giúp chủ nuôi "trò chuyện" với chó mèo.
 - **Đọc tâm trạng qua ảnh:** chọn ảnh, chạm vào các dấu hiệu ở mắt, tai, miệng, đuôi, dáng người và lông, app hiện bong bóng thoại trên ảnh và cho chia sẻ hoặc lưu ảnh.
 - **Sức khỏe:** chọn triệu chứng (kèm ảnh nếu có), app đánh giá mức khẩn cấp, gợi ý bệnh có thể liên quan, cách chăm sóc tại nhà, những việc tuyệt đối không làm và cách bác sĩ thú y thường xử lý. Có phiếu tổng hợp để gửi bác sĩ thú y và nút tìm phòng khám gần đây.
 - **AI (tùy chọn):** nhập khóa API Claude ở mục Hồ sơ để AI tự nhìn ảnh đọc tâm trạng và phân tích triệu chứng kèm ảnh. Khóa chỉ lưu trên máy người dùng.
+- **Phân tích tâm trạng sâu:** 12 tâm trạng (thêm Cô đơn, Đau, Đòi chú ý, Âu yếm), mức độ cảm xúc, giải thích vì sao app đoán vậy, kiểm tra đau theo nét mặt mèo (Feline Grimace Scale), chỉ số vui vẻ và tâm trạng theo từng buổi trong ngày.
+- **Nghe tự động:** app luôn lắng nghe và tự dịch mỗi khi bé kêu, kể cả tiếng rất nhỏ.
 - **Huấn luyện:** clicker, đồ chơi chít chít, khui hộp pate, chim hót, còi tần số cao.
 - **Nhật ký và cảnh báo:** thống kê tâm trạng 7 ngày, nhắc khi bé căng thẳng nhiều.
 - **Hồ sơ nhiều bé:** loài, tuổi, kích cỡ, giống, tính cách (Chảnh chọe, Tăng động, Nhút nhát, Ham ăn).
