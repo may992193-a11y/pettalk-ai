@@ -921,7 +921,7 @@ function renderDiary() {
     ? `<div class="card warn">⚠️ Tuần này ${esc(p.name)} có nhiều dấu hiệu sợ hãi/khó chịu hơn bình thường (${stress}/${week.length} lần). Hãy để ý môi trường quanh bé và đưa bé đi khám nếu kéo dài.</div>`
     : '';
 
-  const icons = { sound: '🎙️', photo: '📷', talk: '🗣️' };
+  const icons = { sound: '🎙️', photo: '📷', talk: '🗣️', health: '🩺' };
   $('#diaryList').innerHTML = mine.length
     ? mine.slice(0, 100).map(e => `
       <li><span class="ico">${icons[e.kind] || '🐾'}</span><div>
@@ -952,6 +952,7 @@ function renderProfile() {
   f.age.value = p.age;
   f.size.value = p.size || 'medium';
   f.breed.value = p.breed || '';
+  f.weight.value = p.weight || '';
   $('.dog-only', f).hidden = p.species !== 'dog';
   $('#personalityChips').innerHTML = Object.entries(PERSONALITIES)
     .map(([k, l]) => `<button type="button" class="chip${p.personality === k ? ' on' : ''}" data-k="${k}">${l}</button>`).join('');
@@ -970,6 +971,7 @@ $('#petForm').addEventListener('submit', e => {
   p.age = f.age.value;
   p.size = f.size.value;
   p.breed = f.breed.value.trim();
+  p.weight = f.weight.value ? Number(f.weight.value) : '';
   const on = $('#personalityChips .chip.on');
   if (on) p.personality = on.dataset.k;
   store.set('onboarded', true);

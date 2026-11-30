@@ -70,8 +70,50 @@
         <div id="signs"></div>
         <button id="readMood" class="primary" type="button">Đọc tâm trạng ✨</button>
       </div>
+      <div class="card center">
+        <h3>🤖 Hoặc để AI tự nhìn ảnh</h3>
+        <p class="muted small">AI đọc mắt, tai, miệng, đuôi, dáng người và lông của bé, không cần chọn tay.</p>
+        <button id="aiMood" class="primary" type="button">AI đọc tâm trạng 🤖</button>
+      </div>
       <div id="photoResult" class="card result" hidden></div>
     </div>
+  </section>
+
+  <!-- SỨC KHỎE -->
+  <section id="tab-health" class="tab">
+    <div class="card">
+      <h2>🩺 Kiểm tra sức khỏe</h2>
+      <p class="muted small" id="healthMode"></p>
+      <p class="warn small">🚨 Nếu bé khó thở, co giật, bất tỉnh, chảy máu nhiều hoặc nghi ăn phải chất độc: đưa đi cấp cứu thú y ngay, đừng chờ app.</p>
+      <h3>Bé đang có dấu hiệu gì?</h3>
+      <p class="muted small">Chạm để chọn. Dấu hiệu viền đỏ là dấu hiệu nguy hiểm.</p>
+      <div id="symptoms"></div>
+      <label class="field-label" for="healthDays">Đã kéo dài bao lâu?</label>
+      <select id="healthDays">
+        <option value="0">Dưới 1 ngày</option><option value="1">1 ngày</option><option value="2">2–3 ngày</option><option value="4">4–7 ngày</option><option value="8">Hơn 1 tuần</option>
+      </select>
+      <label class="field-label" for="healthNote" style="margin-top:12px">Mô tả thêm (không bắt buộc)</label>
+      <textarea id="healthNote" rows="3" placeholder="Ví dụ: từ sáng nôn 2 lần, vẫn uống nước, hôm qua ăn xương gà…"></textarea>
+      <div class="row wrap" style="margin-top:10px">
+        <label class="secondary file-btn" style="width:auto">📷 Thêm ảnh vùng bất thường
+          <input type="file" id="healthPhotoInput" accept="image/*" hidden>
+        </label>
+        <button id="healthPhotoClear" class="ghost small" type="button" hidden>Bỏ ảnh</button>
+      </div>
+      <img id="healthPhotoPreview" class="thumb" alt="Ảnh triệu chứng" hidden>
+      <button id="checkHealth" class="primary" type="button">Kiểm tra ngay 🔍</button>
+      <button id="resetHealth" class="ghost small" type="button" style="margin-top:10px">Làm lại</button>
+    </div>
+    <div id="healthResult" class="card result" hidden></div>
+    <div class="card">
+      <h3>👩‍⚕️ Bác sĩ thú y</h3>
+      <p class="muted small">Tổng hợp hồ sơ, các lần kiểm tra và tâm trạng gần đây của bé thành một phiếu để gửi cho bác sĩ.</p>
+      <div class="row wrap">
+        <button id="openReport" class="secondary" type="button">📋 Tạo phiếu gửi bác sĩ</button>
+        <a class="secondary" href="https://www.google.com/maps/search/ph%C3%B2ng+kh%C3%A1m+th%C3%BA+y+g%E1%BA%A7n+%C4%91%C3%A2y" target="_blank" rel="noopener">📍 Phòng khám gần đây</a>
+      </div>
+    </div>
+    <div id="reportBox" class="card" hidden></div>
   </section>
 
   <!-- HUẤN LUYỆN -->
@@ -135,6 +177,7 @@
       <label class="dog-only">Kích cỡ
         <select name="size"><option value="small">Nhỏ</option><option value="medium">Vừa</option><option value="large">Lớn</option></select>
       </label>
+      <label>Cân nặng (kg) <input name="weight" type="number" min="0" max="120" step="0.1" inputmode="decimal" placeholder="Ví dụ: 4.5"></label>
       <label>Giống <input name="breed" type="text" maxlength="40" placeholder="Ví dụ: Poodle, Mèo Anh lông ngắn…"></label>
       <fieldset>
         <legend>Tính cách</legend>
@@ -145,6 +188,18 @@
         <button class="primary" type="submit">Lưu hồ sơ</button>
       </div>
     </form>
+    <div id="aiCard" class="card">
+      <h2>🤖 Kết nối AI</h2>
+      <p id="aiStatus" class="hint"></p>
+      <p class="muted small">Khi kết nối, AI sẽ tự nhìn ảnh để đọc tâm trạng và phân tích triệu chứng bệnh kèm ảnh. Không kết nối thì app vẫn chạy ở chế độ cơ bản.</p>
+      <div id="aiHint" class="tip small">Lấy khóa API (bắt đầu bằng <code>sk-ant-</code>) tại <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. Mỗi lần AI xem ảnh sẽ tốn một ít phí trên tài khoản của bạn.</div>
+      <div class="row" style="margin-top:10px">
+        <input id="aiKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+        <button id="aiSave" class="secondary" type="button" style="width:auto;margin:0">Lưu</button>
+      </div>
+      <button id="aiRemove" class="ghost small" type="button" style="margin-top:10px">Xóa khóa khỏi máy này</button>
+      <p class="disclaimer">Khóa chỉ lưu trên trình duyệt của máy này và chỉ được gửi tới Anthropic. Đừng dùng app trên máy lạ với khóa của bạn.</p>
+    </div>
     <p class="disclaimer">PetTalk AI là trợ lý đọc cảm xúc và giải trí, không dịch chính xác từng chữ và không thay thế bác sĩ thú y. Dữ liệu chỉ lưu trên máy của bạn.</p>
   </section>
 </main>
@@ -152,12 +207,14 @@
 <nav class="bottom">
   <button type="button" data-tab="talk" class="on"><span>💬</span>Dịch</button>
   <button type="button" data-tab="photo"><span>📷</span>Ảnh</button>
-  <button type="button" data-tab="train"><span>🎯</span>Huấn luyện</button>
+  <button type="button" data-tab="health"><span>🩺</span>Sức khỏe</button>
+  <button type="button" data-tab="train"><span>🎯</span>Luyện</button>
   <button type="button" data-tab="diary"><span>📔</span>Nhật ký</button>
   <button type="button" data-tab="profile"><span>🐾</span>Hồ sơ</button>
 </nav>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="health.js"></script>
 </body>
 </html>
