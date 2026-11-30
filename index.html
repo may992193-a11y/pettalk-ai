@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PetTalk AI</title>
+<meta name="description" content="Trò chuyện với chó mèo: dịch tiếng kêu sang tiếng Việt, đọc tâm trạng qua ảnh, phát tiếng sủa/meo theo lời bạn nói.">
+<meta name="theme-color" content="#ff7a45">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="paw">🐾</span> PetTalk AI</div>
+  <button id="petChip" class="pet-chip" type="button"></button>
+</header>
+
+<main>
+  <!-- DỊCH -->
+  <section id="tab-talk" class="tab active">
+    <div class="seg" role="tablist">
+      <button type="button" data-dir="pet" class="on">🐾 Bé kêu → Tiếng Việt</button>
+      <button type="button" data-dir="human">🗣️ Bạn nói → Tiếng bé</button>
+    </div>
+
+    <div id="dir-pet" class="pane">
+      <div class="card center">
+        <button id="recBtn" class="mic" type="button" aria-label="Thu âm tiếng bé">🎙️</button>
+        <p id="recHint" class="hint">Nhấn để thu tiếng bé kêu (4 giây)</p>
+        <div class="meter"><span id="meterBar"></span></div>
+        <label class="link-btn">hoặc chọn file ghi âm có sẵn
+          <input type="file" id="audioFile" accept="audio/*" hidden>
+        </label>
+      </div>
+      <div id="petResult" class="card result" hidden></div>
+    </div>
+
+    <div id="dir-human" class="pane" hidden>
+      <div class="card">
+        <label class="field-label" for="humanText">Bạn muốn nói gì với bé?</label>
+        <div class="row">
+          <input id="humanText" type="text" placeholder="Ví dụ: Lại đây ăn cơm nào!" autocomplete="off">
+          <button id="sttBtn" class="icon-btn" type="button" title="Nói bằng giọng">🎙️</button>
+        </div>
+        <div class="chips" id="quickPhrases"></div>
+        <button id="speakBtn" class="primary" type="button">Dịch sang tiếng bé 🔊</button>
+      </div>
+      <div id="humanResult" class="card result" hidden></div>
+    </div>
+  </section>
+
+  <!-- ẢNH -->
+  <section id="tab-photo" class="tab">
+    <div class="card center">
+      <h2>Đọc tâm trạng qua ảnh</h2>
+      <p class="muted">Chụp hoặc chọn ảnh bé, rồi chạm vào các dấu hiệu bạn nhìn thấy.</p>
+      <label class="primary file-btn">📷 Chụp / chọn ảnh bé
+        <input type="file" id="photoInput" accept="image/*" hidden>
+      </label>
+    </div>
+    <div id="photoWork" hidden>
+      <div class="card canvas-card"><canvas id="photoCanvas"></canvas></div>
+      <div class="card">
+        <h3>Bé đang thế nào?</h3>
+        <p class="muted small">Mỗi vùng chọn một dấu hiệu, chạm lại để bỏ chọn.</p>
+        <div id="signs"></div>
+        <button id="readMood" class="primary" type="button">Đọc tâm trạng ✨</button>
+      </div>
+      <div id="photoResult" class="card result" hidden></div>
+    </div>
+  </section>
+
+  <!-- HUẤN LUYỆN -->
+  <section id="tab-train" class="tab">
+    <div class="card">
+      <h2>Bộ công cụ huấn luyện</h2>
+      <div class="vol">
+        <span>🔈</span>
+        <input id="volume" type="range" min="0.05" max="0.8" step="0.05" aria-label="Âm lượng">
+        <span>🔊</span>
+      </div>
+      <div class="sound-grid" id="soundGrid"></div>
+    </div>
+    <div class="card">
+      <h3>🎵 Còi tần số cao</h3>
+      <div class="row">
+        <input id="whistleFreq" type="range" min="2000" max="20000" step="500" value="12000" aria-label="Tần số còi">
+        <output id="whistleOut">12 kHz</output>
+      </div>
+      <button id="whistleBtn" class="secondary" type="button">Thổi còi (1 giây)</button>
+      <p class="warn small">⚠️ Loa điện thoại thường khó phát trên ~20 kHz, hiệu quả tùy thiết bị. Không phát liên tục, giữ âm lượng vừa phải để bé không hoảng sợ.</p>
+    </div>
+  </section>
+
+  <!-- NHẬT KÝ -->
+  <section id="tab-diary" class="tab">
+    <div id="diaryAlert"></div>
+    <div class="card">
+      <h2>Tâm trạng 7 ngày qua</h2>
+      <div id="moodStats"></div>
+    </div>
+    <div class="card">
+      <div class="row between">
+        <h3>Nhật ký</h3>
+        <button id="clearDiary" class="ghost small" type="button">Xóa nhật ký</button>
+      </div>
+      <ul id="diaryList" class="diary"></ul>
+    </div>
+  </section>
+
+  <!-- HỒ SƠ -->
+  <section id="tab-profile" class="tab">
+    <div id="welcome" class="card welcome" hidden>
+      👋 Chào bạn! Tạo hồ sơ cho bé trước để AI "nói" đúng giọng và tính cách của bé nhé.
+    </div>
+    <div class="card">
+      <div class="row between">
+        <h2>Các bé nhà bạn</h2>
+        <button id="addPet" class="ghost small" type="button">＋ Thêm bé</button>
+      </div>
+      <div id="petList" class="chips"></div>
+    </div>
+    <form id="petForm" class="card form">
+      <label>Tên bé <input name="petname" type="text" maxlength="30" required></label>
+      <label>Loài
+        <select name="species"><option value="dog">🐶 Chó</option><option value="cat">🐱 Mèo</option></select>
+      </label>
+      <label>Độ tuổi
+        <select name="age"><option value="young">Con non</option><option value="adult">Trưởng thành</option></select>
+      </label>
+      <label class="dog-only">Kích cỡ
+        <select name="size"><option value="small">Nhỏ</option><option value="medium">Vừa</option><option value="large">Lớn</option></select>
+      </label>
+      <label>Giống <input name="breed" type="text" maxlength="40" placeholder="Ví dụ: Poodle, Mèo Anh lông ngắn…"></label>
+      <fieldset>
+        <legend>Tính cách</legend>
+        <div class="chips" id="personalityChips"></div>
+      </fieldset>
+      <div class="row between">
+        <button id="deletePet" class="ghost danger small" type="button">Xóa bé này</button>
+        <button class="primary" type="submit">Lưu hồ sơ</button>
+      </div>
+    </form>
+    <p class="disclaimer">PetTalk AI là trợ lý đọc cảm xúc và giải trí, không dịch chính xác từng chữ và không thay thế bác sĩ thú y. Dữ liệu chỉ lưu trên máy của bạn.</p>
+  </section>
+</main>
+
+<nav class="bottom">
+  <button type="button" data-tab="talk" class="on"><span>💬</span>Dịch</button>
+  <button type="button" data-tab="photo"><span>📷</span>Ảnh</button>
+  <button type="button" data-tab="train"><span>🎯</span>Huấn luyện</button>
+  <button type="button" data-tab="diary"><span>📔</span>Nhật ký</button>
+  <button type="button" data-tab="profile"><span>🐾</span>Hồ sơ</button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

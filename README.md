@@ -1,0 +1,20 @@
+# 🐾 PetTalk AI
+
+App web chạy thử (MVP) giúp chủ nuôi "trò chuyện" với chó mèo.
+
+**Dùng thử:** https://may992193-a11y.github.io/pettalk-ai/
+
+## Tính năng
+- **Bé kêu → Tiếng Việt:** thu 4 giây tiếng kêu (hoặc chọn file), phân tích cao độ, độ lớn, nhịp và khoảng ngắt để đoán tâm trạng (đói, đòi chơi, cảnh giác, sợ, vui, khó chịu, thư giãn, tò mò) và nói thành câu theo tính cách của bé. Nút Đúng/Sai giúp app quen dần với bé nhà bạn.
+- **Bạn nói → Tiếng bé:** gõ hoặc nói tiếng Việt, app nhận ra sắc thái (gọi, khen, ra lệnh, âu yếm, cảnh báo, gọi ăn, rủ chơi) rồi phát tiếng sủa/meo khớp với loài, tuổi và kích cỡ của bé.
+- **Đọc tâm trạng qua ảnh:** chọn ảnh, chạm vào các dấu hiệu ở mắt, tai, miệng, đuôi, dáng người và lông, app hiện bong bóng thoại trên ảnh và cho chia sẻ hoặc lưu ảnh.
+- **Huấn luyện:** clicker, đồ chơi chít chít, khui hộp pate, chim hót, còi tần số cao.
+- **Nhật ký và cảnh báo:** thống kê tâm trạng 7 ngày, nhắc khi bé căng thẳng nhiều.
+- **Hồ sơ nhiều bé:** loài, tuổi, kích cỡ, giống, tính cách (Chảnh chọe, Tăng động, Nhút nhát, Ham ăn).
+
+Toàn bộ chạy trên trình duyệt, không cần máy chủ, và dữ liệu chỉ lưu trên máy người dùng.
+
+> Kết quả chỉ để tham khảo và giải trí, không dịch chính xác từng chữ của con vật và không thay thế bác sĩ thú y.
+
+## Chạy trên máy
+Mở `index.html` qua một máy chủ tĩnh, ví dụ `npx serve .`. Micro chỉ hoạt động khi trang chạy qua HTTPS hoặc localhost.

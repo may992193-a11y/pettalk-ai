@@ -1,0 +1,11 @@
+{
+  "name": "PetTalk AI",
+  "short_name": "PetTalk",
+  "description": "Trò chuyện với chó mèo bằng AI",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff8f2",
+  "theme_color": "#ff7a45",
+  "lang": "vi",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
