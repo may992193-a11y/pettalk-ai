@@ -155,15 +155,24 @@ $$('.seg button').forEach(b => b.addEventListener('click', () => {
 
 /* ================= Âm thanh (Web Audio) ================= */
 let ctx, masterGain, noiseBuf;
-let volume = store.get('volume', 0.5);
+let volume = store.get('volume2', 1);
+// khuếch đại thêm rồi chặn đỉnh để tiếng to, rõ mà không rè
+const BOOST = 1.6;
 
 function ac() {
   if (!ctx) {
+    // iOS: vẫn phát tiếng khi gạt công tắc im lặng
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* bỏ qua */ }
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = ctx.createGain();
-    const comp = ctx.createDynamicsCompressor();
-    masterGain.connect(comp).connect(ctx.destination);
-    masterGain.gain.value = volume;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.1;
+    masterGain.connect(limiter).connect(ctx.destination);
+    masterGain.gain.value = volume * BOOST;
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -187,83 +196,6 @@ function env(g, t, peak, attack, dur) {
 }
 
 const SFX = {
-  bark(t, f, dur = 0.18, amp = 0.9) {
-    const c = ac();
-    const o = c.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * 1.4, t);
-    o.frequency.exponentialRampToValueAtTime(f, t + dur * 0.3);
-    o.frequency.exponentialRampToValueAtTime(f * 0.7, t + dur);
-    const n = noise();
-    const ng = c.createGain(); ng.gain.value = 0.4;
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 2.6; bp.Q.value = 1.1;
-    const g = c.createGain(); env(g, t, amp, 0.012, dur);
-    o.connect(bp); n.connect(ng).connect(bp); bp.connect(g).connect(masterGain);
-    o.start(t); n.start(t); o.stop(t + dur + 0.05); n.stop(t + dur + 0.05);
-  },
-  meow(t, f, dur = 0.7, amp = 0.7, rising = false) {
-    const c = ac();
-    const o = c.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * 0.8, t);
-    o.frequency.linearRampToValueAtTime(f * 1.3, t + dur * 0.4);
-    o.frequency.linearRampToValueAtTime(rising ? f * 1.5 : f * 0.85, t + dur);
-    const f1 = c.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 4;
-    f1.frequency.setValueAtTime(700, t);
-    f1.frequency.linearRampToValueAtTime(1700, t + dur * 0.45);
-    f1.frequency.linearRampToValueAtTime(rising ? 1900 : 800, t + dur);
-    const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 6; f2.frequency.value = 2900;
-    const g2 = c.createGain(); g2.gain.value = 0.35;
-    const g = c.createGain(); env(g, t, amp, 0.06, dur);
-    o.connect(f1).connect(g);
-    o.connect(f2).connect(g2).connect(g);
-    g.connect(masterGain);
-    o.start(t); o.stop(t + dur + 0.05);
-  },
-  growl(t, f = 90, dur = 0.8) {
-    const c = ac();
-    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-    const lfo = c.createOscillator(); lfo.frequency.value = 28;
-    const lg = c.createGain(); lg.gain.value = 0.5;
-    const am = c.createGain(); am.gain.value = 0.5;
-    lfo.connect(lg).connect(am.gain);
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
-    const g = c.createGain(); env(g, t, 0.9, 0.1, dur);
-    o.connect(am).connect(lp).connect(g).connect(masterGain);
-    o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
-  },
-  whine(t, f, dur = 0.6) {
-    const c = ac();
-    const o = c.createOscillator(); o.type = 'triangle';
-    o.frequency.setValueAtTime(f, t);
-    o.frequency.linearRampToValueAtTime(f * 1.5, t + dur);
-    const vib = c.createOscillator(); vib.frequency.value = 7;
-    const vg = c.createGain(); vg.gain.value = f * 0.03;
-    vib.connect(vg).connect(o.frequency);
-    const g = c.createGain(); env(g, t, 0.5, 0.08, dur);
-    o.connect(g).connect(masterGain);
-    o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
-  },
-  hiss(t, dur = 0.9) {
-    const c = ac();
-    const n = noise();
-    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3000;
-    const g = c.createGain(); env(g, t, 0.6, 0.05, dur);
-    n.connect(hp).connect(g).connect(masterGain);
-    n.start(t); n.stop(t + dur + 0.05);
-  },
-  purr(t, dur = 1.6) {
-    const c = ac();
-    const n = noise();
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
-    const am = c.createGain(); am.gain.value = 0.5;
-    const lfo = c.createOscillator(); lfo.frequency.value = 26;
-    const lg = c.createGain(); lg.gain.value = 0.5;
-    lfo.connect(lg).connect(am.gain);
-    const g = c.createGain(); env(g, t, 1.6, 0.2, dur);
-    n.connect(lp).connect(am).connect(g).connect(masterGain);
-    n.start(t); lfo.start(t); n.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
-  },
   chirp(t, f, dur = 0.12) {
     const c = ac();
     const o = c.createOscillator(); o.type = 'sine';
@@ -313,12 +245,6 @@ const SFX = {
   }
 };
 
-function voiceBase(p) {
-  if (p.species === 'cat') return p.age === 'young' ? 900 : 560;
-  const base = { small: 650, medium: 450, large: 290 }[p.size] || 450;
-  return p.age === 'young' ? base * 1.3 : base;
-}
-
 /* ================= Chiều 1: Người → tiếng bé ================= */
 const INTENTS = {
   warning: { label: 'Cảnh báo', emoji: '⚠️', kw: ['không được', 'đừng', 'thôi', 'hư', 'cấm', 'không', 'dung', 'cam'] },
@@ -344,32 +270,77 @@ function detectIntent(text) {
   return best || 'call';
 }
 
-function playIntent(intent, p = pet()) {
-  const c = ac();
-  const t = c.currentTime + 0.05;
-  const f = voiceBase(p);
-  if (p.species === 'dog') {
-    switch (intent) {
-      case 'call': SFX.bark(t, f); SFX.bark(t + 0.45, f * 1.05); return 'Hai tiếng sủa vừa phải, ngắt quãng – kiểu "gâu… gâu?" gọi bạn';
-      case 'praise': SFX.whine(t, f * 1.4, 0.45); SFX.bark(t + 0.55, f * 1.2, 0.12, 0.6); return 'Tiếng ư ử cao dần rồi một tiếng sủa nhỏ – vui vẻ, thân thiện';
-      case 'command': SFX.bark(t, f * 0.85, 0.22, 1); return 'Một tiếng sủa trầm, dứt khoát';
-      case 'affection': SFX.whine(t, f * 1.2, 0.9); return 'Tiếng rên ư ử nhẹ nhàng, âu yếm';
-      case 'warning': SFX.growl(t, f * 0.22, 0.7); SFX.bark(t + 0.75, f * 0.75, 0.22, 1); return 'Tiếng gừ trầm kèm một tiếng sủa cảnh báo';
-      case 'food': [0, 0.22, 0.44].forEach(d => SFX.bark(t + d, f * 1.15, 0.13)); return 'Ba tiếng sủa nhanh, hào hứng';
-      case 'play': [0, 0.16, 0.32, 0.48].forEach((d, i) => SFX.bark(t + d, f * (1.3 + i * 0.05), 0.11, 0.8)); return 'Chuỗi sủa cao, nhanh – mời gọi chơi đùa';
-    }
-  } else {
-    switch (intent) {
-      case 'call': SFX.meow(t, f, 0.6, 0.7, true); return 'Tiếng "meo?" lên giọng ở cuối như đang hỏi';
-      case 'praise': [0, 0.09, 0.18].forEach(d => SFX.chirp(t + d, f * 1.6, 0.08)); SFX.purr(t + 0.35, 1.2); return 'Tiếng "rừ" líu lo rồi rừ rừ hài lòng';
-      case 'command': SFX.meow(t, f * 0.9, 0.35, 0.8); return 'Một tiếng "meo" ngắn, dứt khoát';
-      case 'affection': SFX.purr(t, 1.6); SFX.meow(t + 1.4, f * 1.1, 0.45, 0.4); return 'Rừ rừ êm ái và một tiếng meo nhỏ nhẹ';
-      case 'warning': SFX.hiss(t, 0.9); return 'Tiếng "khè" cảnh báo';
-      case 'food': SFX.meow(t, f, 0.9, 0.8); SFX.meow(t + 1.0, f * 1.05, 0.7, 0.7); return 'Hai tiếng "meooo" kéo dài – kiểu đòi ăn';
-      case 'play': [0, 0.18, 0.36].forEach(d => SFX.chirp(t + d, f * 1.8, 0.1)); return 'Ba tiếng líu ríu (chirp) phấn khích';
-    }
+/* Tiếng thật của chó mèo (thư mục sounds/, nguồn ở sounds/CREDITS.md) */
+const CLIPS = ['dog-bark', 'dog-bark2', 'dog-barks', 'dog-growl', 'cat-meow', 'cat-meow2', 'cat-meow3', 'cat-meow-long', 'cat-purr', 'cat-hiss'];
+const clipBufs = {};
+let clipsLoading = null;
+let activeClips = [];
+
+function loadClips() {
+  if (!clipsLoading) {
+    clipsLoading = Promise.all(CLIPS.map(async n => {
+      const r = await fetch(`sounds/${n}.mp3`);
+      clipBufs[n] = await decode(await r.arrayBuffer());
+    })).catch(e => { clipsLoading = null; throw e; });
   }
-  return '';
+  return clipsLoading;
+}
+function stopClips() {
+  activeClips.forEach(s => { try { s.stop(); } catch { /* đã dừng */ } });
+  activeClips = [];
+}
+// phát một đoạn tại thời điểm t, trả về độ dài thực (giây)
+function playClip(name, rate, t) {
+  const b = clipBufs[name];
+  if (!b) return 0;
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  s.playbackRate.value = rate;
+  s.connect(masterGain);
+  s.start(t);
+  activeClips.push(s);
+  return b.duration / rate;
+}
+// chó nhỏ/con non giọng cao hơn, chó lớn giọng trầm hơn
+function voiceRate(p) {
+  const r = p.species === 'cat' ? 1 : ({ small: 1.15, medium: 1, large: 0.88 }[p.size] || 1);
+  return p.age === 'young' ? r * 1.12 : r;
+}
+// mỗi bước: [tên đoạn, khoảng nghỉ sau đó (giây), hệ số cao độ]
+const INTENT_SOUNDS = {
+  dog: {
+    call: { seq: [['dog-bark', 0.35], ['dog-bark', 0]], desc: 'Hai tiếng sủa "gâu… gâu!" gọi bé lại' },
+    praise: { seq: [['dog-bark', 0.15, 1.15], ['dog-bark', 0, 1.2]], desc: 'Hai tiếng sủa nhỏ, cao giọng – vui vẻ, thân thiện' },
+    command: { seq: [['dog-bark2', 0]], desc: 'Một tiếng sủa to, dứt khoát' },
+    affection: { seq: [['dog-bark', 0, 1.2]], desc: 'Một tiếng sủa nhẹ, cao giọng – thân thiện' },
+    warning: { seq: [['dog-growl', 0.1], ['dog-bark2', 0, 0.92]], desc: 'Tiếng gừ trầm rồi một tiếng sủa cảnh báo' },
+    food: { seq: [['dog-barks', 0]], desc: 'Chuỗi sủa hào hứng' },
+    play: { seq: [['dog-barks', 0, 1.12]], desc: 'Chuỗi sủa cao, nhanh – rủ bé chơi' }
+  },
+  cat: {
+    call: { seq: [['cat-meow', 0]], desc: 'Tiếng "meo" gọi bé' },
+    praise: { seq: [['cat-purr', 0]], desc: 'Tiếng rừ rừ hài lòng' },
+    command: { seq: [['cat-meow2', 0]], desc: 'Một tiếng "meo" ngắn, rõ' },
+    affection: { seq: [['cat-purr', 0.1], ['cat-meow3', 0, 1.08]], desc: 'Rừ rừ êm ái rồi một tiếng meo nhỏ' },
+    warning: { seq: [['cat-hiss', 0]], desc: 'Tiếng "khè" cảnh báo' },
+    food: { seq: [['cat-meow-long', 0.3], ['cat-meow3', 0]], desc: 'Hai tiếng "meooo" kéo dài – kiểu đòi ăn' },
+    play: { seq: [['cat-meow', 0.15, 1.15], ['cat-meow2', 0, 1.15]], desc: 'Hai tiếng meo cao, nhanh – rủ bé chơi' }
+  }
+};
+
+function playSeq(seq, rate = 1) {
+  ac(); // mở khóa âm thanh ngay trong lúc chạm (iOS)
+  loadClips().then(() => {
+    stopClips();
+    let t = ctx.currentTime + 0.05;
+    seq.forEach(([n, gap = 0, rr = 1]) => { t += playClip(n, rate * rr, t) + gap; });
+  }).catch(() => toast('Không tải được âm thanh, kiểm tra mạng rồi thử lại'));
+}
+
+function playIntent(intent, p = pet()) {
+  const s = INTENT_SOUNDS[p.species][intent] || INTENT_SOUNDS[p.species].call;
+  playSeq(s.seq, voiceRate(p));
+  return s.desc;
 }
 
 function renderQuick() {
@@ -401,7 +372,8 @@ function translateHuman() {
       <button type="button" class="chip" data-r="1">🐕 Vẫy đuôi / lại gần</button>
       <button type="button" class="chip" data-r="0">😐 Không để ý</button>
     </div>
-    <p class="disclaimer">Giữ âm lượng vừa phải, không phát liên tục để tránh làm bé hoảng sợ.</p>`;
+    <p class="tip">📢 Bật loa điện thoại to, hướng loa về phía bé và đứng gần bé (1–2 m).</p>
+    <p class="disclaimer">Chó mèo không hiểu từng chữ, bé nhận ra qua ngữ điệu và âm thanh quen thuộc. Đừng phát liên tục để bé không hoảng sợ.</p>`;
   $('#replay').addEventListener('click', () => playIntent(intent, p));
   $$('.feedback .chip', box).forEach(b => b.addEventListener('click', () => {
     const all = store.get('reactions', {});
@@ -884,8 +856,10 @@ const TRAIN = [
   ['🧸', 'Đồ chơi chít chít', t => SFX.squeak(t)],
   ['🥫', 'Khui hộp pate', t => SFX.canOpen(t)],
   ['🐦', 'Chim hót', t => [0, 0.15, 0.3, 0.6, 0.72].forEach(d => SFX.chirp(t + d, 2600 + Math.random() * 900, 0.09))],
-  ['🐱', 'Mèo con kêu', t => SFX.meow(t, 950, 0.55, 0.6)],
-  ['🐶', 'Cún sủa', t => { SFX.bark(t, 500); SFX.bark(t + 0.35, 520); }]
+  ['🐶', 'Chó sủa', () => playSeq([['dog-bark', 0.3], ['dog-bark2', 0]])],
+  ['🐕', 'Chó gừ', () => playSeq([['dog-growl', 0]])],
+  ['🐱', 'Mèo kêu', () => playSeq([['cat-meow', 0]])],
+  ['😺', 'Mèo đòi ăn', () => playSeq([['cat-meow-long', 0]])]
 ];
 function renderTrain() {
   $('#soundGrid').innerHTML = TRAIN.map(([e, l], i) => `<button type="button" class="sound" data-i="${i}"><span>${e}</span>${l}</button>`).join('');
@@ -897,8 +871,8 @@ function renderTrain() {
   vol.value = volume;
   vol.addEventListener('input', () => {
     volume = Number(vol.value);
-    store.set('volume', volume);
-    if (masterGain) masterGain.gain.value = volume;
+    store.set('volume2', volume);
+    if (masterGain) masterGain.gain.value = volume * BOOST;
   });
   const wf = $('#whistleFreq');
   const upd = () => { $('#whistleOut').textContent = (wf.value / 1000).toFixed(1).replace('.0', '').replace('.', ',') + ' kHz'; };
@@ -1024,4 +998,5 @@ $('#deletePet').addEventListener('click', () => {
 renderPetChip();
 renderQuick();
 renderTrain();
+loadClips().catch(() => { /* thử lại khi bấm phát */ });
 if (!store.get('onboarded', false)) showTab('profile');
