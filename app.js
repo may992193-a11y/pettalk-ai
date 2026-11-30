@@ -704,36 +704,103 @@ async function analyzeArrayBuffer(ab) {
   setHint(REC_HINT);
 }
 
-function micHelp(reason) {
+const SITE_URL = 'https://may992193-a11y.github.io/pettalk-ai/';
+
+function deviceInfo() {
   const ua = navigator.userAgent;
-  const inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|TikTok/i.test(ua);
   const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|TikTok|musical_ly|Messenger/i.test(ua);
+  const browser = /SamsungBrowser/i.test(ua) ? 'samsung' : /CriOS/i.test(ua) ? 'chrome-ios' : /EdgiOS|EdgA/i.test(ua) ? 'edge'
+    : /Firefox|FxiOS/i.test(ua) ? 'firefox' : ios ? 'safari' : 'chrome';
+  return { ios, android, inApp, browser };
+}
+
+// Hình minh họa màn hình cài đặt để người dùng nhận ra đúng chỗ cần bấm
+function settingsMock(rows) {
+  return `<div class="mock">${rows.map(([label, value, hl]) => `
+    <div class="mock-row${hl ? ' hl' : ''}"><span>${label}</span><b>${value}</b></div>`).join('')}</div>`;
+}
+
+function micGuide(d) {
+  if (d.inApp) return {
+    steps: [`Bấm <b>⋯</b> hoặc <b>⋮</b> ở góc trên màn hình.`, `Chọn <b>Mở bằng trình duyệt</b> (${d.ios ? 'Safari' : 'Chrome'}).`, 'Bấm lại nút micro và chọn <b>Cho phép</b>.'],
+    mock: settingsMock([['🔗 Sao chép liên kết', ''], [`🌐 Mở bằng ${d.ios ? 'Safari' : 'Chrome'}`, '›', true]])
+  };
+  if (d.browser === 'safari') return {
+    steps: ['Bấm <b>aA</b> ở bên trái thanh địa chỉ.', 'Chọn <b>Cài đặt trang web</b>.', 'Mục <b>Micrô</b> → chọn <b>Cho phép</b>.'],
+    alt: 'Hoặc: <b>Cài đặt</b> iPhone → <b>Ứng dụng</b> → <b>Safari</b> → <b>Micrô</b> → <b>Cho phép</b>.',
+    mock: settingsMock([['🔒 may992193-a11y.github.io', ''], ['📷 Camera', 'Hỏi'], ['🎙️ Micrô', 'Cho phép ✓', true]])
+  };
+  if (d.ios) return {
+    steps: ['Mở <b>Cài đặt</b> của iPhone.', `Kéo xuống <b>Ứng dụng</b> → chọn <b>${d.browser === 'chrome-ios' ? 'Chrome' : d.browser === 'edge' ? 'Edge' : 'Firefox'}</b>.`, 'Bật công tắc <b>Micrô</b>.'],
+    mock: settingsMock([['🎙️ Micrô', '● Bật', true], ['📷 Camera', '○ Tắt']])
+  };
+  if (d.browser === 'samsung') return {
+    steps: ['Bấm biểu tượng <b>🔒</b> bên trái địa chỉ trang.', 'Chọn <b>Quyền</b>.', '<b>Micrô</b> → <b>Cho phép</b>.'],
+    alt: 'Nếu không thấy: <b>Cài đặt</b> điện thoại → <b>Ứng dụng</b> → <b>Samsung Internet</b> → <b>Quyền</b> → <b>Micrô</b> → <b>Chỉ cho phép khi dùng ứng dụng</b>.',
+    mock: settingsMock([['🔒 may992193-a11y.github.io', ''], ['🎙️ Micrô', 'Cho phép', true], ['📍 Vị trí', 'Hỏi']])
+  };
+  return {
+    steps: ['Bấm biểu tượng <b>⚙ / 🔒</b> bên trái địa chỉ trang.', 'Chọn <b>Quyền</b> (hoặc <b>Cài đặt trang web</b>).', '<b>Micrô</b> → bật <b>Cho phép</b>.'],
+    alt: 'Nếu không thấy: <b>Cài đặt</b> điện thoại → <b>Ứng dụng</b> → <b>Chrome</b> → <b>Quyền</b> → <b>Micrô</b> → <b>Chỉ cho phép khi dùng ứng dụng</b>.',
+    mock: settingsMock([['🔒 may992193-a11y.github.io', ''], ['🎙️ Micrô', 'Cho phép ●', true], ['🔔 Thông báo', 'Hỏi']])
+  };
+}
+
+function closeMicSheet() { $('#micSheet').hidden = true; }
+
+function micHelp(reason) {
+  const d = deviceInfo();
   const title = {
-    denied: '🎙️ App chưa được phép dùng micro',
-    nodevice: '🎙️ Không tìm thấy micro trên máy',
-    busy: '🎙️ Micro đang bị ứng dụng khác dùng',
-    unsupported: '🎙️ Trình duyệt này không hỗ trợ thu âm',
-    insecure: '🎙️ Cần mở trang bằng https'
+    denied: d.inApp ? 'Mở bằng trình duyệt để dùng micro' : 'Bật micro để nghe bé',
+    nodevice: 'Không tìm thấy micro trên máy',
+    busy: 'Micro đang bị ứng dụng khác dùng',
+    unsupported: 'Trình duyệt này không hỗ trợ thu âm',
+    insecure: 'Cần mở trang bằng https'
   }[reason];
-  const steps = {
-    denied: ios
-      ? ['Bấm <b>aA</b> (hoặc biểu tượng trang) trên thanh địa chỉ Safari → <b>Cài đặt trang web</b> → <b>Micrô</b> → <b>Cho phép</b>.', 'Hoặc vào <b>Cài đặt</b> của iPhone → <b>Safari</b> → <b>Micrô</b> → <b>Cho phép</b>.']
-      : ['Bấm biểu tượng 🔒 hoặc ⓘ bên trái địa chỉ trang → <b>Quyền</b> / <b>Cài đặt trang web</b> → <b>Micrô</b> → <b>Cho phép</b>.', 'Nếu vẫn không được: vào <b>Cài đặt</b> của điện thoại → <b>Ứng dụng</b> → Chrome → <b>Quyền</b> → bật <b>Micrô</b>.'],
-    nodevice: ['Kiểm tra máy có micro và chưa bị tắt trong cài đặt.'],
-    busy: ['Tắt cuộc gọi, ứng dụng ghi âm hoặc ứng dụng đang dùng micro khác rồi thử lại.'],
-    unsupported: ['Mở trang bằng Chrome (Android) hoặc Safari (iPhone) bản mới.'],
-    insecure: ['Mở đúng link https://may992193-a11y.github.io/pettalk-ai/'],
-  }[reason];
-  const box = $('#petResult');
-  box.hidden = false;
-  box.innerHTML = `
+  const g = reason === 'denied' ? micGuide(d) : {
+    steps: {
+      nodevice: ['Kiểm tra máy có micro và micro chưa bị tắt trong cài đặt.'],
+      busy: ['Tắt cuộc gọi hoặc ứng dụng ghi âm đang dùng micro rồi thử lại.'],
+      unsupported: ['Mở trang bằng Chrome (Android) hoặc Safari (iPhone) bản mới.'],
+      insecure: [`Mở đúng link ${SITE_URL}`]
+    }[reason]
+  };
+  // trên Android có thể chuyển thẳng trang sang Chrome; trên iPhone chỉ sao chép được link
+  const openOut = d.inApp
+    ? (d.android
+        ? `<a class="primary" href="intent://${SITE_URL.replace('https://', '')}#Intent;scheme=https;package=com.android.chrome;end">🌐 Mở bằng Chrome</a>`
+        : '<button type="button" class="primary" id="micCopy">🔗 Sao chép link để mở bằng Safari</button>')
+    : '';
+  $('#micSheetBody').innerHTML = `
+    <div class="sheet-icon"><svg><use href="#i-mic"/></svg><span class="slash"></span></div>
     <h3>${title}</h3>
-    ${inApp ? '<p class="warn">Bạn đang mở app bên trong Zalo / Facebook / Instagram / TikTok. Các ứng dụng này thường chặn micro. Bấm <b>⋯</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari).</p>' : ''}
-    <ol class="tips">${steps.map(x => `<li>${x}</li>`).join('')}<li>Quay lại trang này: ${reason === 'denied' ? 'app sẽ <b>tự bắt đầu nghe</b> ngay khi có quyền, hoặc nhấn <b>Thử lại</b>' : 'nhấn <b>Thử lại</b>'}.</li></ol>
-    <button type="button" class="secondary" id="micRetry">🔄 Thử lại</button>
-    <p class="muted small">Trong lúc chờ, bạn vẫn có thể chọn một file ghi âm tiếng bé có sẵn trong máy.</p>`;
-  $('#micRetry').addEventListener('click', () => { box.hidden = true; $('#recBtn').click(); });
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ${reason === 'denied' && !d.inApp ? '<p class="muted small">Trình duyệt chặn trang web tự mở phần cài đặt của điện thoại, nên bạn làm theo 3 bước dưới đây (chỉ cần làm một lần):</p>' : ''}
+    ${g.mock || ''}
+    <ol class="steps">${g.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+    ${g.alt ? `<p class="small muted">${g.alt}</p>` : ''}
+    ${reason === 'denied' && !d.inApp ? '<p class="auto-note">✨ Bật xong quay lại đây, app sẽ <b>tự bắt đầu nghe</b>.</p>' : ''}
+    ${openOut}
+    <button type="button" class="${openOut ? 'secondary' : 'primary'}" id="micRetry">🔄 Tôi đã bật xong – thử lại</button>
+    <button type="button" class="ghost small" id="micClose">Để sau</button>`;
+  $('#micSheet').hidden = false;
+  $('#micRetry').addEventListener('click', () => { closeMicSheet(); $(pendingStart || '#recBtn').click(); });
+  $('#micClose').addEventListener('click', closeMicSheet);
+  const copy = $('#micCopy');
+  if (copy) copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(SITE_URL); toast('Đã sao chép link – mở Safari và dán vào thanh địa chỉ'); }
+    catch { toast(SITE_URL); }
+  });
+}
+$('#micSheet').addEventListener('click', e => { if (e.target.id === 'micSheet') closeMicSheet(); });
+
+// lời nhắc hiện cùng lúc với hộp xin quyền của điện thoại
+let coachTimer = null;
+function showMicCoach(on) {
+  clearTimeout(coachTimer);
+  if (on) coachTimer = setTimeout(() => { $('#micCoach').hidden = false; }, 350);
+  else $('#micCoach').hidden = true;
 }
 
 // Giữ micro mở trong phiên dùng để trình duyệt (nhất là Safari trên iPhone) không hỏi quyền lại mỗi lần bấm.
@@ -773,7 +840,7 @@ async function watchMicPermission() {
       if (st.state === 'granted' && pendingStart) {
         const btn = pendingStart;
         pendingStart = null;
-        $('#petResult').hidden = true;
+        closeMicSheet();
         toast('Đã có quyền micro, bắt đầu nghe bé 🎙️');
         $(btn).click();
       }
@@ -791,6 +858,7 @@ async function getMic(startBtn) {
   if (!window.isSecureContext) { micHelp('insecure'); return null; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micHelp('unsupported'); return null; }
   setMicStatus('asking');
+  showMicCoach(true);
   // tắt lọc ồn / tự chỉnh âm lượng để giữ nguyên tiếng bé, kể cả tiếng nhỏ
   const raw = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
   try {
@@ -801,6 +869,7 @@ async function getMic(startBtn) {
       try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e2) { err = e2; }
     }
     if (!micStream) {
+      showMicCoach(false);
       const reason = err.name === 'NotFoundError' ? 'nodevice' : err.name === 'NotReadableError' ? 'busy' : 'denied';
       setMicStatus(reason === 'denied' ? 'denied' : 'prompt');
       if (reason === 'denied') pendingStart = startBtn;
@@ -808,6 +877,8 @@ async function getMic(startBtn) {
       return null;
     }
   }
+  showMicCoach(false);
+  closeMicSheet();
   setMicStatus('granted');
   micStream.getAudioTracks().forEach(t => { t.onended = () => { micStream = null; }; });
   return micStream;

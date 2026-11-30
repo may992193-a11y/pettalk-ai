@@ -246,6 +246,19 @@
   <button type="button" data-tab="profile"><svg class="ico"><use href="#i-profile"/></svg>Hồ sơ</button>
 </nav>
 
+<div id="micCoach" class="mic-coach" hidden>
+  <div class="coach-arrow">☝️</div>
+  <b>Điện thoại đang hỏi quyền micro</b>
+  <span>Chọn <b>“Cho phép”</b> để app nghe được bé</span>
+</div>
+
+<div id="micSheet" class="sheet-wrap" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Bật micro">
+    <div class="sheet-grip"></div>
+    <div id="micSheetBody"></div>
+  </div>
+</div>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
 <script src="health.js"></script>
