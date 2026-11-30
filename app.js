@@ -96,6 +96,13 @@ const PHRASES = {
   }
 };
 
+const SILENT_PHRASES = {
+  chanh: 'Ta im lặng vì ta thích thế. {O} đừng làm phiền.',
+  tangdong: 'Suỵt… bé đang rình con thạch sùng, {O} đừng ồn!',
+  nhutnhat: 'Bé vẫn ở đây… chỉ là bé ngại kêu thôi…',
+  haman: 'Đang mơ thấy pate nên không rảnh kêu đâu {O}…'
+};
+
 const TIPS = {
   hungry: 'Kiểm tra giờ ăn và bát nước của bé.',
   play: 'Dành 10–15 phút chơi ném bóng hoặc cần câu lông với bé.',
@@ -458,12 +465,13 @@ function analyzeBuffer(buf) {
     }
     frames.push({ rms: Math.sqrt(sum / frame), zcr: zc / frame, i });
   }
-  if (frames.length < 4) return null;
+  if (frames.length < 4) return { silent: true, loud: 0 };
   const sorted = frames.map(f => f.rms).sort((a, b) => a - b);
   const peak = sorted[sorted.length - 1];
-  if (peak < 0.008) return null;
   const floor = sorted[Math.floor(sorted.length * 0.2)];
-  const thr = Math.max(Math.min(floor * 2.5, peak * 0.5), peak * 0.22, 0.006);
+  // im lặng: không có tiếng nào nổi hẳn lên trên tiếng ồn nền (tiếng nhỏ vẫn được phân tích)
+  if (peak < 0.0012 || peak < floor * 3) return { silent: true, loud: peak };
+  const thr = Math.max(Math.min(floor * 2.5, peak * 0.5), peak * 0.22, 0.0012);
   const active = frames.map(f => f.rms > thr);
   const bursts = [];
   let cur = 0;
@@ -554,8 +562,21 @@ function showSoundResult(f) {
   const box = $('#petResult');
   box.hidden = false;
   const p = pet();
-  if (!f) {
-    box.innerHTML = `<h3>🤔 Chưa nghe rõ tiếng ${esc(p.name)}</h3><p class="muted">Hãy đưa điện thoại lại gần hơn và thu lại khi bé đang kêu nhé.</p>`;
+  if (f.silent) {
+    const phrase = (SILENT_PHRASES[p.personality] || SILENT_PHRASES.tangdong).replace(/\{O\}/g, ownerWord(p));
+    box.innerHTML = `
+      <h3>🤫 ${esc(p.name)} đang im lặng</h3>
+      <div class="bubble">“${esc(phrase)}”</div>
+      <p>App không nghe thấy tiếng kêu nào nổi lên trên tiếng ồn xung quanh. Khi im lặng, bé thường đang <b>thư giãn, ngủ hoặc chăm chú quan sát</b>.</p>
+      <p class="tip">💡 Muốn biết rõ hơn: chụp ảnh bé ở tab Ảnh, hoặc bật <b>Nghe tự động</b> để app tự dịch ngay khi bé kêu, kể cả tiếng rất nhỏ. Để điện thoại cách bé khoảng 1 mét.</p>
+      <div class="row wrap">
+        <button type="button" class="secondary" id="silentPhoto">📷 Đọc tâm trạng qua ảnh</button>
+        <button type="button" class="secondary" id="silentAuto">👂 Bật nghe tự động</button>
+      </div>
+      <p class="disclaimer">${DISCLAIMER}</p>`;
+    $('#silentPhoto').addEventListener('click', () => showTab('photo'));
+    $('#silentAuto').addEventListener('click', () => { if (!autoState) $('#autoBtn').click(); });
+    addDiary({ kind: 'sound', mood: 'relaxed', pct: null, text: `${phrase} (im lặng)` });
     return;
   }
   const scores = scoreSound(f, p.species);
@@ -603,8 +624,12 @@ function decode(arrayBuf) {
   });
 }
 
+const REC_SECONDS = 6;
+const REC_HINT = `Nhấn để nghe bé kêu (${REC_SECONDS} giây)`;
+const setHint = t => { $('#recHint').textContent = t; };
+
 async function analyzeArrayBuffer(ab) {
-  $('#recHint').textContent = 'Đang phân tích…';
+  setHint('Đang phân tích…');
   try {
     const buf = await decode(ab);
     await new Promise(r => setTimeout(r, 30));
@@ -612,54 +637,192 @@ async function analyzeArrayBuffer(ab) {
   } catch (e) {
     toast('Không đọc được file âm thanh này');
   }
-  $('#recHint').textContent = 'Nhấn để thu tiếng bé kêu (4 giây)';
+  setHint(REC_HINT);
 }
 
-let recording = null;
-$('#recBtn').addEventListener('click', async () => {
-  if (recording) { recording.stop(); return; }
-  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Trình duyệt chưa hỗ trợ thu âm – hãy chọn file ghi âm'); return; }
-  let stream;
+function micHelp(reason) {
+  const ua = navigator.userAgent;
+  const inApp = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|TikTok/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const title = {
+    denied: '🎙️ App chưa được phép dùng micro',
+    nodevice: '🎙️ Không tìm thấy micro trên máy',
+    busy: '🎙️ Micro đang bị ứng dụng khác dùng',
+    unsupported: '🎙️ Trình duyệt này không hỗ trợ thu âm',
+    insecure: '🎙️ Cần mở trang bằng https'
+  }[reason];
+  const steps = {
+    denied: ios
+      ? ['Bấm <b>aA</b> (hoặc biểu tượng trang) trên thanh địa chỉ Safari → <b>Cài đặt trang web</b> → <b>Micrô</b> → <b>Cho phép</b>.', 'Hoặc vào <b>Cài đặt</b> của iPhone → <b>Safari</b> → <b>Micrô</b> → <b>Cho phép</b>.']
+      : ['Bấm biểu tượng 🔒 hoặc ⓘ bên trái địa chỉ trang → <b>Quyền</b> / <b>Cài đặt trang web</b> → <b>Micrô</b> → <b>Cho phép</b>.', 'Nếu vẫn không được: vào <b>Cài đặt</b> của điện thoại → <b>Ứng dụng</b> → Chrome → <b>Quyền</b> → bật <b>Micrô</b>.'],
+    nodevice: ['Kiểm tra máy có micro và chưa bị tắt trong cài đặt.'],
+    busy: ['Tắt cuộc gọi, ứng dụng ghi âm hoặc ứng dụng đang dùng micro khác rồi thử lại.'],
+    unsupported: ['Mở trang bằng Chrome (Android) hoặc Safari (iPhone) bản mới.'],
+    insecure: ['Mở đúng link https://may992193-a11y.github.io/pettalk-ai/'],
+  }[reason];
+  const box = $('#petResult');
+  box.hidden = false;
+  box.innerHTML = `
+    <h3>${title}</h3>
+    ${inApp ? '<p class="warn">Bạn đang mở app bên trong Zalo / Facebook / Instagram / TikTok. Các ứng dụng này thường chặn micro. Bấm <b>⋯</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari).</p>' : ''}
+    <ol class="tips">${steps.map(x => `<li>${x}</li>`).join('')}<li>Quay lại trang này và nhấn <b>Thử lại</b>.</li></ol>
+    <button type="button" class="secondary" id="micRetry">🔄 Thử lại</button>
+    <p class="muted small">Trong lúc chờ, bạn vẫn có thể chọn một file ghi âm tiếng bé có sẵn trong máy.</p>`;
+  $('#micRetry').addEventListener('click', () => { box.hidden = true; $('#recBtn').click(); });
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function getMic() {
+  if (!window.isSecureContext) { micHelp('insecure'); return null; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micHelp('unsupported'); return null; }
+  // tắt lọc ồn / tự chỉnh âm lượng để giữ nguyên tiếng bé, kể cả tiếng nhỏ
+  const raw = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch {
-    toast('Bạn cần cho phép dùng micro để thu tiếng bé');
-    return;
+    return await navigator.mediaDevices.getUserMedia(raw);
+  } catch (e) {
+    let err = e;
+    if (e.name === 'OverconstrainedError' || e.name === 'TypeError') {
+      try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e2) { err = e2; }
+    }
+    micHelp(err.name === 'NotFoundError' ? 'nodevice' : err.name === 'NotReadableError' ? 'busy' : 'denied');
+    return null;
   }
+}
+
+function openMic(stream) {
   const c = ac();
   const src = c.createMediaStreamSource(stream);
-  const an = c.createAnalyser();
-  an.fftSize = 1024;
-  src.connect(an);
-  const tmp = new Float32Array(an.fftSize);
-  const mr = new MediaRecorder(stream);
+  const proc = c.createScriptProcessor(4096, 1, 1);
+  const mute = c.createGain();
+  mute.gain.value = 0;
+  src.connect(proc);
+  proc.connect(mute).connect(c.destination);
+  return {
+    c, proc,
+    close() {
+      proc.onaudioprocess = null;
+      src.disconnect(); proc.disconnect(); mute.disconnect();
+      stream.getTracks().forEach(t => t.stop());
+    }
+  };
+}
+
+function pcmBuffer(chunks, sampleRate) {
+  const d = new Float32Array(chunks.reduce((a, ch) => a + ch.length, 0));
+  let o = 0;
+  chunks.forEach(ch => { d.set(ch, o); o += ch.length; });
+  return { sampleRate, length: d.length, numberOfChannels: 1, getChannelData: () => d };
+}
+function levelOf(d) {
+  let s = 0;
+  for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+  return Math.sqrt(s / d.length);
+}
+// thang căn bậc hai để tiếng rất nhỏ vẫn thấy vạch nhúc nhích
+const showLevel = rms => { $('#meterBar').style.width = clamp(Math.sqrt(rms) * 230, 0, 100) + '%'; };
+
+let recState = null;
+let autoState = null;
+
+$('#recBtn').addEventListener('click', async () => {
+  if (recState) { recState.stop(); return; }
+  if (autoState) stopAuto();
+  ac(); // tạo/đánh thức bộ âm thanh ngay lúc bấm – iPhone bắt buộc
+  const stream = await getMic();
+  if (!stream) return;
+  $('#petResult').hidden = true;
+  const mic = openMic(stream);
   const chunks = [];
-  let raf, timer;
-  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  mr.onstop = async () => {
-    cancelAnimationFrame(raf);
-    clearTimeout(timer);
-    stream.getTracks().forEach(t => t.stop());
-    src.disconnect();
-    recording = null;
+  let left = REC_SECONDS, timer, tick;
+  const finish = () => {
+    if (!recState) return;
+    recState = null;
+    clearTimeout(timer); clearInterval(tick);
+    mic.close();
     $('#recBtn').classList.remove('rec');
-    $('#meterBar').style.width = '0';
-    const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-    analyzeArrayBuffer(await blob.arrayBuffer());
+    showLevel(0);
+    setHint('Đang phân tích…');
+    setTimeout(() => {
+      showSoundResult(analyzeBuffer(pcmBuffer(chunks, mic.c.sampleRate)));
+      setHint(REC_HINT);
+    }, 30);
   };
-  const tick = () => {
-    an.getFloatTimeDomainData(tmp);
-    let s = 0;
-    for (const v of tmp) s += v * v;
-    $('#meterBar').style.width = clamp(Math.sqrt(s / tmp.length) * 400, 0, 100) + '%';
-    raf = requestAnimationFrame(tick);
+  mic.proc.onaudioprocess = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    chunks.push(d);
+    showLevel(levelOf(d));
   };
-  recording = mr;
-  mr.start();
-  tick();
+  recState = { stop: finish };
   $('#recBtn').classList.add('rec');
-  $('#recHint').textContent = 'Đang nghe bé… (nhấn lần nữa để dừng)';
-  timer = setTimeout(() => mr.state === 'recording' && mr.stop(), 4000);
+  setHint(`Đang nghe bé… còn ${left} giây (nhấn để dừng)`);
+  tick = setInterval(() => { left--; if (left > 0) setHint(`Đang nghe bé… còn ${left} giây (nhấn để dừng)`); }, 1000);
+  timer = setTimeout(finish, REC_SECONDS * 1000);
+});
+
+function stopAuto() {
+  if (!autoState) return;
+  autoState.mic.close();
+  autoState = null;
+  $('#autoBtn').classList.remove('on');
+  $('#autoBtn').textContent = '👂 Nghe tự động';
+  showLevel(0);
+  setHint(REC_HINT);
+}
+
+$('#autoBtn').addEventListener('click', async () => {
+  if (autoState) { stopAuto(); return; }
+  if (recState) recState.stop();
+  ac();
+  const stream = await getMic();
+  if (!stream) return;
+  const mic = openMic(stream);
+  const sr = mic.c.sampleRate;
+  const calib = [];
+  let floor = null, event = null, quiet = 0, pre = [];
+  mic.proc.onaudioprocess = e => {
+    if (!autoState) return;
+    const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    const lv = levelOf(d);
+    showLevel(lv);
+    if (floor === null) { // đo tiếng ồn nền trong 1 giây đầu
+      calib.push(lv);
+      if (calib.length * d.length >= sr) {
+        floor = Math.max(calib.sort((a, b) => a - b)[Math.floor(calib.length / 2)], 0.0003);
+        setHint('👂 Đang nghe… bé kêu là app tự dịch (nhấn nút dưới để dừng)');
+      }
+      return;
+    }
+    const loudNow = lv > Math.max(floor * 3.5, 0.0012);
+    if (!event) {
+      pre.push(d);
+      if (pre.length > 2) pre.shift();
+      if (loudNow) { event = [...pre]; quiet = 0; setHint('🐾 Nghe thấy bé kêu…'); }
+      else floor = floor * 0.97 + lv * 0.03; // bám theo tiếng ồn xung quanh
+      return;
+    }
+    event.push(d);
+    quiet = loudNow ? 0 : quiet + d.length;
+    const len = event.length * d.length;
+    if (quiet > sr * 0.7 || len > sr * 5) {
+      const buf = pcmBuffer(event, sr);
+      event = null; pre = [];
+      const f = len > sr * 0.3 ? analyzeBuffer(buf) : { silent: true };
+      if (!f.silent) {
+        autoState.count++;
+        showSoundResult(f);
+        $('#petResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      setHint(`👂 Đang nghe… đã dịch ${autoState.count} lần (nhấn nút dưới để dừng)`);
+    }
+  };
+  autoState = { mic, count: 0 };
+  $('#autoBtn').classList.add('on');
+  $('#autoBtn').textContent = '⏹ Dừng nghe tự động';
+  setHint('Đang đo tiếng ồn xung quanh, giữ yên 1 giây…');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (recState) recState.stop(); stopAuto(); }
 });
 
 $('#audioFile').addEventListener('change', async e => {
