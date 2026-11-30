@@ -238,3 +238,8 @@ h4 { margin: 16px 0 6px; font-size: .95rem; }
 .feat-head h2, .feat-head h3 { margin: 0; }
 .bottom button.on::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, #FFB15C, #FF5E62); }
 .bottom button { position: relative; }
+
+.mic-status { margin: -4px 0 12px; color: var(--muted); }
+.mic-status[data-state="granted"] { color: var(--ok); }
+.mic-status[data-state="denied"] { color: var(--bad); font-weight: 600; }
+.mic-status[data-state="asking"] { color: var(--accent); font-weight: 600; }

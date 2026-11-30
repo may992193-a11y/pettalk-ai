@@ -729,28 +729,88 @@ function micHelp(reason) {
   box.innerHTML = `
     <h3>${title}</h3>
     ${inApp ? '<p class="warn">Bạn đang mở app bên trong Zalo / Facebook / Instagram / TikTok. Các ứng dụng này thường chặn micro. Bấm <b>⋯</b> ở góc màn hình → <b>Mở bằng trình duyệt</b> (Chrome hoặc Safari).</p>' : ''}
-    <ol class="tips">${steps.map(x => `<li>${x}</li>`).join('')}<li>Quay lại trang này và nhấn <b>Thử lại</b>.</li></ol>
+    <ol class="tips">${steps.map(x => `<li>${x}</li>`).join('')}<li>Quay lại trang này: ${reason === 'denied' ? 'app sẽ <b>tự bắt đầu nghe</b> ngay khi có quyền, hoặc nhấn <b>Thử lại</b>' : 'nhấn <b>Thử lại</b>'}.</li></ol>
     <button type="button" class="secondary" id="micRetry">🔄 Thử lại</button>
     <p class="muted small">Trong lúc chờ, bạn vẫn có thể chọn một file ghi âm tiếng bé có sẵn trong máy.</p>`;
   $('#micRetry').addEventListener('click', () => { box.hidden = true; $('#recBtn').click(); });
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-async function getMic() {
+// Giữ micro mở trong phiên dùng để trình duyệt (nhất là Safari trên iPhone) không hỏi quyền lại mỗi lần bấm.
+let micStream = null, micIdle = null, pendingStart = null;
+const MIC_KEEP_MS = 3 * 60 * 1000;
+
+function releaseMic() {
+  clearTimeout(micIdle);
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  micStream = null;
+}
+function releaseMicLater() {
+  clearTimeout(micIdle);
+  micIdle = setTimeout(releaseMic, MIC_KEEP_MS);
+}
+
+function setMicStatus(state) {
+  const el = $('#micStatus');
+  if (!el) return;
+  el.dataset.state = state;
+  el.textContent = {
+    granted: '🟢 Micro đã được cho phép',
+    prompt: '🎙️ Bấm nút micro, trình duyệt sẽ hỏi quyền – chọn “Cho phép”',
+    denied: '🔴 Micro đang bị chặn – xem hướng dẫn bật lại bên dưới',
+    asking: '⏳ Đang xin quyền micro… hãy chọn “Cho phép”'
+  }[state] || '';
+}
+
+async function watchMicPermission() {
+  if (!navigator.permissions || !navigator.permissions.query) { setMicStatus('prompt'); return; }
+  try {
+    const st = await navigator.permissions.query({ name: 'microphone' });
+    setMicStatus(st.state);
+    st.onchange = () => {
+      setMicStatus(st.state);
+      // vừa bật quyền trong cài đặt → tự bắt đầu nghe, không cần bấm lại
+      if (st.state === 'granted' && pendingStart) {
+        const btn = pendingStart;
+        pendingStart = null;
+        $('#petResult').hidden = true;
+        toast('Đã có quyền micro, bắt đầu nghe bé 🎙️');
+        $(btn).click();
+      }
+    };
+  } catch {
+    setMicStatus('prompt');
+  }
+}
+
+async function getMic(startBtn) {
+  if (micStream && micStream.getAudioTracks().some(t => t.readyState === 'live')) {
+    clearTimeout(micIdle);
+    return micStream;
+  }
   if (!window.isSecureContext) { micHelp('insecure'); return null; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { micHelp('unsupported'); return null; }
+  setMicStatus('asking');
   // tắt lọc ồn / tự chỉnh âm lượng để giữ nguyên tiếng bé, kể cả tiếng nhỏ
   const raw = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } };
   try {
-    return await navigator.mediaDevices.getUserMedia(raw);
+    micStream = await navigator.mediaDevices.getUserMedia(raw);
   } catch (e) {
     let err = e;
     if (e.name === 'OverconstrainedError' || e.name === 'TypeError') {
-      try { return await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e2) { err = e2; }
+      try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e2) { err = e2; }
     }
-    micHelp(err.name === 'NotFoundError' ? 'nodevice' : err.name === 'NotReadableError' ? 'busy' : 'denied');
-    return null;
+    if (!micStream) {
+      const reason = err.name === 'NotFoundError' ? 'nodevice' : err.name === 'NotReadableError' ? 'busy' : 'denied';
+      setMicStatus(reason === 'denied' ? 'denied' : 'prompt');
+      if (reason === 'denied') pendingStart = startBtn;
+      micHelp(reason);
+      return null;
+    }
   }
+  setMicStatus('granted');
+  micStream.getAudioTracks().forEach(t => { t.onended = () => { micStream = null; }; });
+  return micStream;
 }
 
 function openMic(stream) {
@@ -766,7 +826,7 @@ function openMic(stream) {
     close() {
       proc.onaudioprocess = null;
       src.disconnect(); proc.disconnect(); mute.disconnect();
-      stream.getTracks().forEach(t => t.stop());
+      releaseMicLater();
     }
   };
 }
@@ -792,7 +852,7 @@ $('#recBtn').addEventListener('click', async () => {
   if (recState) { recState.stop(); return; }
   if (autoState) stopAuto();
   ac(); // tạo/đánh thức bộ âm thanh ngay lúc bấm – iPhone bắt buộc
-  const stream = await getMic();
+  const stream = await getMic('#recBtn');
   if (!stream) return;
   $('#petResult').hidden = true;
   const mic = openMic(stream);
@@ -837,7 +897,7 @@ $('#autoBtn').addEventListener('click', async () => {
   if (autoState) { stopAuto(); return; }
   if (recState) recState.stop();
   ac();
-  const stream = await getMic();
+  const stream = await getMic('#autoBtn');
   if (!stream) return;
   const mic = openMic(stream);
   const sr = mic.c.sampleRate;
@@ -886,8 +946,9 @@ $('#autoBtn').addEventListener('click', async () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (recState) recState.stop(); stopAuto(); }
+  if (document.hidden) { if (recState) recState.stop(); stopAuto(); releaseMic(); }
 });
+watchMicPermission();
 
 $('#audioFile').addEventListener('change', async e => {
   const file = e.target.files[0];
